@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web格式转化工具</title>
+    <style>
+        /* ===== 全局样式 ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #f0f2f5; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+
+        /* ===== 顶部导航 ===== */
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 24px; }
+        .header .user-info { display: flex; align-items: center; gap: 12px; }
+        .header .user-info span { font-size: 14px; }
+        .btn-logout { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        .btn-logout:hover { background: rgba(255,255,255,0.3); }
+
+        /* ===== 标签页 ===== */
+        .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: white; padding: 6px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .tab-btn { flex: 1; padding: 12px; border: none; background: transparent; cursor: pointer; border-radius: 8px; font-size: 15px; font-weight: 500; color: #666; transition: all 0.3s; }
+        .tab-btn.active { background: #667eea; color: white; }
+        .tab-btn:hover:not(.active) { background: #f0f0f0; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* ===== 卡片 ===== */
+        .card { background: white; border-radius: 12px; padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 20px; }
+        .card h2 { font-size: 20px; margin-bottom: 20px; color: #333; border-bottom: 2px solid #667eea; padding-bottom: 10px; }
+
+        /* ===== 表单 ===== */
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 14px; color: #555; }
+        .form-group input, .form-group select { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; transition: border-color 0.3s; }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102,126,234,0.1); }
+        .btn { padding: 12px 28px; border: none; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; width: 100%; }
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-convert { background: #10b981; color: white; width: 100%; padding: 14px; font-size: 16px; }
+        .btn-convert:hover { background: #059669; }
+        .btn-convert:disabled { background: #9ca3af; cursor: not-allowed; }
+
+        /* ===== 文件上传区域 ===== */
+        .upload-area { border: 2px dashed #d1d5db; border-radius: 12px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.3s; margin-bottom: 16px; }
+        .upload-area:hover { border-color: #667eea; background: #f8f7ff; }
+        .upload-area.dragover { border-color: #667eea; background: #f0edff; }
+        .upload-area p { color: #6b7280; margin-bottom: 8px; }
+        .upload-area .filename { color: #667eea; font-weight: 600; margin-top: 8px; }
+
+        /* ===== 消息提示 ===== */
+        .message { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; display: none; }
+        .message.success { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .message.error { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
+        /* ===== 记录表格 ===== */
+        .records-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .records-table th, .records-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+        .records-table th { background: #f9fafb; font-weight: 600; color: #374151; }
+        .records-table tr:hover { background: #f9fafb; }
+        .status-success { color: #059669; font-weight: 600; }
+        .status-failed { color: #dc2626; font-weight: 600; }
+        .pagination { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+        .pagination button { padding: 6px 14px; border: 1px solid #ddd; background: white; border-radius: 6px; cursor: pointer; }
+        .pagination button:hover { background: #f0f0f0; }
+        .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+        .pagination .current { background: #667eea; color: white; border-color: #667eea; }
+
+        /* ===== 认证页面 ===== */
+        .auth-container { max-width: 420px; margin: 80px auto; }
+        .auth-container .card { padding: 36px; }
+        .auth-container h1 { text-align: center; margin-bottom: 28px; color: #667eea; font-size: 28px; }
+        .auth-toggle { text-align: center; margin-top: 16px; font-size: 14px; color: #666; }
+        .auth-toggle a { color: #667eea; cursor: pointer; text-decoration: underline; }
+
+        .hidden { display: none !important; }
+
+        /* ===== 进度条 ===== */
+        .progress-bar { height: 4px; background: #e5e7eb; border-radius: 2px; margin-bottom: 16px; overflow: hidden; display: none; }
+        .progress-bar .fill { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); width: 0; transition: width 0.3s; animation: indeterminate 1.5s infinite; }
+        @keyframes indeterminate { 0% { width: 0; margin-left: 0; } 50% { width: 60%; margin-left: 20%; } 100% { width: 0; margin-left: 100%; } }
+    </style>
+</head>
+<body>
+
+<!-- ==================== 登录/注册页面 ==================== -->
+<div id="authPage" class="auth-container">
+    <div class="card">
+        <h1>🔄 Web格式转化工具</h1>
+
+        <!-- 登录表单 -->
+        <div id="loginForm">
+            <h2>用户登录</h2>
+            <div id="loginMsg" class="message"></div>
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" id="loginUsername" placeholder="请输入用户名" autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" id="loginPassword" placeholder="请输入密码" autocomplete="current-password">
+            </div>
+            <button class="btn btn-primary" onclick="doLogin()">登 录</button>
+            <div class="auth-toggle">
+                还没有账号？<a onclick="toggleAuth('register')">立即注册</a>
+            </div>
+        </div>
+
+        <!-- 注册表单 -->
+        <div id="registerForm" class="hidden">
+            <h2>用户注册</h2>
+            <div id="registerMsg" class="message"></div>
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" id="regUsername" placeholder="2~50个字符" autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" id="regPassword" placeholder="至少6个字符" autocomplete="new-password">
+            </div>
+            <div class="form-group">
+                <label>邮箱（可选）</label>
+                <input type="email" id="regEmail" placeholder="your@email.com">
+            </div>
+            <button class="btn btn-primary" onclick="doRegister()">注 册</button>
+            <div class="auth-toggle">
+                已有账号？<a onclick="toggleAuth('login')">去登录</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 主应用页面 ==================== -->
+<div id="mainPage" class="container hidden">
+    <!-- 顶部 -->
+    <div class="header">
+        <h1>🔄 Web格式转化工具</h1>
+        <div class="user-info">
+            <span id="currentUser"></span>
+            <button class="btn-logout" onclick="doLogout()">退出登录</button>
+        </div>
+    </div>
+
+    <!-- 标签导航 -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('image')">🖼️ 图片转换</button>
+        <button class="tab-btn" onclick="switchTab('audio')">🎵 音频转换</button>
+        <button class="tab-btn" onclick="switchTab('records')">📋 转换记录</button>
+    </div>
+
+    <!-- ===== 图片转换 ===== -->
+    <div id="tab-image" class="tab-content active">
+        <div class="card">
+            <h2>图片格式转换</h2>
+            <p style="color:#666;margin-bottom:16px;">支持 PNG、JPG、WebP 格式互转</p>
+            <div id="imageMsg" class="message"></div>
+            <div class="progress-bar" id="imageProgress"><div class="fill"></div></div>
+
+            <div class="upload-area" id="imageUploadArea" onclick="document.getElementById('imageFile').click()">
+                <p>📁 点击选择图片或拖拽图片到此处</p>
+                <p style="font-size:12px;">支持 PNG、JPG、WebP 格式</p>
+                <div class="filename" id="imageFileName"></div>
+            </div>
+            <input type="file" id="imageFile" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="onImageSelect(this)">
+
+            <div class="form-group">
+                <label>目标格式</label>
+                <select id="imageTargetFormat">
+                    <option value="png">PNG（无损，支持透明）</option>
+                    <option value="jpg">JPG（有损压缩，体积小）</option>
+                    <option value="webp">WebP（现代格式，体积更小）</option>
+                </select>
+            </div>
+            <button class="btn btn-convert" id="imageConvertBtn" onclick="convertImage()" disabled>开始转换</button>
+        </div>
+    </div>
+
+    <!-- ===== 音频转换 ===== -->
+    <div id="tab-audio" class="tab-content">
+        <div class="card">
+            <h2>音频格式转换</h2>
+            <p style="color:#666;margin-bottom:16px;">支持 MP3、WAV、FLAC 格式互转（需要 FFmpeg）</p>
+            <div id="audioMsg" class="message"></div>
+            <div class="progress-bar" id="audioProgress"><div class="fill"></div></div>
+
+            <div class="upload-area" id="audioUploadArea" onclick="document.getElementById('audioFile').click()">
+                <p>📁 点击选择音频或拖拽音频到此处</p>
+                <p style="font-size:12px;">支持 MP3、WAV、FLAC 格式</p>
+                <div class="filename" id="audioFileName"></div>
+            </div>
+            <input type="file" id="audioFile" accept="audio/mpeg,audio/wav,audio/flac,.mp3,.wav,.flac" style="display:none" onchange="onAudioSelect(this)">
+
+            <div class="form-group">
+                <label>目标格式</label>
+                <select id="audioTargetFormat">
+                    <option value="mp3">MP3（通用兼容，有损压缩）</option>
+                    <option value="wav">WAV（无损，体积大）</option>
+                    <option value="flac">FLAC（无损压缩，体积较小）</option>
+                </select>
+            </div>
+            <button class="btn btn-convert" id="audioConvertBtn" onclick="convertAudio()" disabled>开始转换</button>
+        </div>
+    </div>
+
+    <!-- ===== 转换记录 ===== -->
+    <div id="tab-records" class="tab-content">
+        <div class="card">
+            <h2>转换历史记录</h2>
+            <div style="margin-bottom: 16px; display: flex; gap: 8px;">
+                <select id="recordFilter" onchange="loadRecords()" style="padding: 8px; border: 1px solid #ddd; border-radius: 6px;">
+                    <option value="all">全部记录</option>
+                    <option value="IMAGE">图片转换</option>
+                    <option value="AUDIO">音频转换</option>
+                </select>
+                <button class="btn" style="background:#667eea;color:white;padding:8px 16px;" onclick="loadRecords()">刷新</button>
+            </div>
+            <div style="overflow-x:auto;">
+                <table class="records-table">
+                    <thead>
+                        <tr>
+                            <th>类型</th>
+                            <th>原始文件</th>
+                            <th>转换</th>
+                            <th>大小</th>
+                            <th>状态</th>
+                            <th>时间</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recordsBody">
+                        <tr><td colspan="6" style="text-align:center;color:#999;">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination" id="recordsPagination"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==========================================
+// 全局变量
+// ==========================================
+const API_BASE = ''; // 后端API基础地址（同源时为空）
+let token = localStorage.getItem('token'); // 从本地存储恢复token
+let currentPage = 0;
+
+// ==========================================
+// 页面加载时检查登录状态
+// ==========================================
+window.onload = function() {
+    if (token) {
+        showMainPage();
+    } else {
+        showAuthPage();
+    }
+    setupDragDrop();
+};
+
+// ==========================================
+// 认证相关
+// ==========================================
+
+/** 切换登录/注册表单 */
+function toggleAuth(type) {
+    document.getElementById('loginForm').classList.toggle('hidden', type !== 'login');
+    document.getElementById('registerForm').classList.toggle('hidden', type !== 'register');
+}
+
+/** 用户登录 */
+async function doLogin() {
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    if (!username || !password) {
+        showMsg('loginMsg', '请填写用户名和密码', 'error');
+        return;
+    }
+    try {
+        const res = await fetch(`${API_BASE}/api/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (data.code === 200) {
+            token = data.data.token;
+            localStorage.setItem('token', token);
+            showMainPage(data.data.username);
+        } else {
+            showMsg('loginMsg', data.message || '登录失败', 'error');
+        }
+    } catch (e) {
+        showMsg('loginMsg', '网络错误，请检查后端是否启动', 'error');
+    }
+}
+
+/** 用户注册 */
+async function doRegister() {
+    const username = document.getElementById('regUsername').value.trim();
+    const password = document.getElementById('regPassword').value;
+    const email = document.getElementById('regEmail').value.trim();
+    if (!username || !password) {
+        showMsg('registerMsg', '请填写用户名和密码', 'error');
+        return;
+    }
+    try {
+        const res = await fetch(`${API_BASE}/api/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, email: email || null })
+        });
+        const data = await res.json();
+        if (data.code === 200) {
+            token = data.data.token;
+            localStorage.setItem('token', token);
+            showMainPage(data.data.username);
+        } else {
+            showMsg('registerMsg', data.message || '注册失败', 'error');
+        }
+    } catch (e) {
+        showMsg('registerMsg', '网络错误，请检查后端是否启动', 'error');
+    }
+}
+
+/** 退出登录 */
+function doLogout() {
+    token = null;
+    localStorage.removeItem('token');
+    showAuthPage();
+}
+
+// ==========================================
+// 页面切换
+// ==========================================
+function showAuthPage() {
+    document.getElementById('authPage').classList.remove('hidden');
+    document.getElementById('mainPage').classList.add('hidden');
+}
+
+function showMainPage(username) {
+    document.getElementById('authPage').classList.add('hidden');
+    document.getElementById('mainPage').classList.remove('hidden');
+    if (username) {
+        document.getElementById('currentUser').textContent = '👤 ' + username;
+    } else {
+        // 从token中解析用户名（JWT的payload部分）
+        try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            document.getElementById('currentUser').textContent = '👤 ' + payload.sub;
+        } catch(e) {
+            document.getElementById('currentUser').textContent = '👤 用户';
+        }
+    }
+    loadRecords();
+}
+
+// ==========================================
+// 标签页切换
+// ==========================================
+function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    event.target.classList.add('active');
+    document.getElementById('tab-' + tab).classList.add('active');
+    if (tab === 'records') loadRecords();
+}
+
+// ==========================================
+// 图片转换
+// ==========================================
+let selectedImageFile = null;
+
+function onImageSelect(input) {
+    selectedImageFile = input.files[0];
+    if (selectedImageFile) {
+        document.getElementById('imageFileName').textContent = '✅ ' + selectedImageFile.name + ' (' + formatSize(selectedImageFile.size) + ')';
+        document.getElementById('imageConvertBtn').disabled = false;
+    }
+}
+
+async function convertImage() {
+    if (!selectedImageFile) return;
+    const format = document.getElementById('imageTargetFormat').value;
+    const btn = document.getElementById('imageConvertBtn');
+    const progress = document.getElementById('imageProgress');
+
+    btn.disabled = true;
+    btn.textContent = '转换中...';
+    progress.style.display = 'block';
+
+    try {
+        const formData = new FormData();
+        formData.append('file', selectedImageFile);
+        formData.append('targetFormat', format);
+
+        const res = await fetch(`${API_BASE}/api/image/convert`, {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token },
+            body: formData
+        });
+
+        if (res.ok) {
+            // 从响应头获取文件名
+            const disposition = res.headers.get('Content-Disposition');
+            let filename = 'converted.' + format;
+            if (disposition) {
+                const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+                if (match) filename = decodeURIComponent(match[1].replace(/['"]/g, ''));
+            }
+            // 触发下载
+            const blob = await res.blob();
+            downloadBlob(blob, filename);
+            showMsg('imageMsg', '转换成功！文件已开始下载', 'success');
+        } else {
+            const data = await res.json();
+            showMsg('imageMsg', data.message || '转换失败', 'error');
+        }
+    } catch (e) {
+        showMsg('imageMsg', '转换请求失败: ' + e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '开始转换';
+        progress.style.display = 'none';
+    }
+}
+
+// ==========================================
+// 音频转换
+// ==========================================
+let selectedAudioFile = null;
+
+function onAudioSelect(input) {
+    selectedAudioFile = input.files[0];
+    if (selectedAudioFile) {
+        document.getElementById('audioFileName').textContent = '✅ ' + selectedAudioFile.name + ' (' + formatSize(selectedAudioFile.size) + ')';
+        document.getElementById('audioConvertBtn').disabled = false;
+    }
+}
+
+async function convertAudio() {
+    if (!selectedAudioFile) return;
+    const format = document.getElementById('audioTargetFormat').value;
+    const btn = document.getElementById('audioConvertBtn');
+    const progress = document.getElementById('audioProgress');
+
+    btn.disabled = true;
+    btn.textContent = '转换中...（音频转换可能需要一些时间）';
+    progress.style.display = 'block';
+
+    try {
+        const formData = new FormData();
+        formData.append('file', selectedAudioFile);
+        formData.append('targetFormat', format);
+
+        const res = await fetch(`${API_BASE}/api/audio/convert`, {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token },
+            body: formData
+        });
+
+        if (res.ok) {
+            const disposition = res.headers.get('Content-Disposition');
+            let filename = 'converted.' + format;
+            if (disposition) {
+                const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+                if (match) filename = decodeURIComponent(match[1].replace(/['"]/g, ''));
+            }
+            const blob = await res.blob();
+            downloadBlob(blob, filename);
+            showMsg('audioMsg', '转换成功！文件已开始下载', 'success');
+        } else {
+            const data = await res.json();
+            showMsg('audioMsg', data.message || '转换失败', 'error');
+        }
+    } catch (e) {
+        showMsg('audioMsg', '转换请求失败: ' + e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '开始转换';
+        progress.style.display = 'none';
+    }
+}
+
+// ==========================================
+// 转换记录
+// ==========================================
+async function loadRecords(page) {
+    if (page !== undefined) currentPage = page;
+    const filter = document.getElementById('recordFilter').value;
+    const tbody = document.getElementById('recordsBody');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;">加载中...</td></tr>';
+
+    try {
+        let url = filter === 'all'
+            ? `${API_BASE}/api/records?page=${currentPage}&size=10`
+            : `${API_BASE}/api/records/type?type=${filter}&page=${currentPage}&size=10`;
+
+        const res = await fetch(url, {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+
+        if (res.status === 401 || res.status === 403) {
+            doLogout();
+            return;
+        }
+
+        const data = await res.json();
+        if (data.code === 200 && data.data) {
+            renderRecords(data.data);
+        } else {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;">暂无记录</td></tr>';
+        }
+    } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;">加载失败</td></tr>';
+    }
+}
+
+function renderRecords(pageData) {
+    const tbody = document.getElementById('recordsBody');
+    const records = pageData.content || [];
+    if (records.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;">暂无转换记录</td></tr>';
+        document.getElementById('recordsPagination').innerHTML = '';
+        return;
+    }
+    tbody.innerHTML = records.map(r => `
+        <tr>
+            <td>${r.convertType === 'IMAGE' ? '🖼️ 图片' : '🎵 音频'}</td>
+            <td title="${r.originalFilename}">${truncate(r.originalFilename, 20)}</td>
+            <td>${r.sourceFormat.toUpperCase()} → ${r.targetFormat.toUpperCase()}</td>
+            <td>${r.fileSize ? formatSize(r.fileSize) : '-'}</td>
+            <td class="${r.status === 'SUCCESS' ? 'status-success' : 'status-failed'}">
+                ${r.status === 'SUCCESS' ? '✓ 成功' : '✗ 失败'}
+            </td>
+            <td>${formatDate(r.createdAt)}</td>
+        </tr>
+    `).join('');
+
+    // 分页按钮
+    const pagination = document.getElementById('recordsPagination');
+    const totalPages = pageData.totalPages || 1;
+    let html = '';
+    html += `<button ${currentPage <= 0 ? 'disabled' : ''} onclick="loadRecords(${currentPage - 1})">上一页</button>`;
+    html += `<button class="current">${currentPage + 1} / ${totalPages}</button>`;
+    html += `<button ${currentPage >= totalPages - 1 ? 'disabled' : ''} onclick="loadRecords(${currentPage + 1})">下一页</button>`;
+    pagination.innerHTML = html;
+}
+
+// ==========================================
+// 拖拽上传
+// ==========================================
+function setupDragDrop() {
+    ['imageUploadArea', 'audioUploadArea'].forEach(id => {
+        const area = document.getElementById(id);
+        if (!area) return;
+        area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('dragover'); });
+        area.addEventListener('dragleave', () => area.classList.remove('dragover'));
+        area.addEventListener('drop', e => {
+            e.preventDefault();
+            area.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                if (id === 'imageUploadArea') {
+                    document.getElementById('imageFile').files = files;
+                    onImageSelect(document.getElementById('imageFile'));
+                } else {
+                    document.getElementById('audioFile').files = files;
+                    onAudioSelect(document.getElementById('audioFile'));
+                }
+            }
+        });
+    });
+}
+
+// ==========================================
+// 工具函数
+// ==========================================
+
+/** 显示消息提示 */
+function showMsg(elementId, text, type) {
+    const el = document.getElementById(elementId);
+    el.textContent = text;
+    el.className = 'message ' + type;
+    setTimeout(() => { el.className = 'message'; }, 5000);
+}
+
+/** 格式化文件大小 */
+function formatSize(bytes) {
+    if (!bytes) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let i = 0;
+    while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
+    return bytes.toFixed(1) + ' ' + units[i];
+}
+
+/** 截断字符串 */
+function truncate(str, max) {
+    return str && str.length > max ? str.substring(0, max) + '...' : (str || '-');
+}
+
+/** 格式化日期 */
+function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+/** 触发文件下载 */
+function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
